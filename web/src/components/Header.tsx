@@ -5,13 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAccount } from "wagmi";
 import { networks, repoUrl } from "@/lib/env";
+import { DevBar } from "./DevBar";
 import { GitHubIcon } from "./Icons";
 import { useNetwork } from "@/lib/network";
 
 const links = [
-  { href: "/", label: "Setup" },
-  { href: "/checkout", label: "Checkout" },
-  { href: "/activity", label: "Activity" },
+  { href: "/", label: "Overview" },
+  { href: "/supplier", label: "Supplier" },
+  { href: "/buyer", label: "Buyer" },
+  { href: "/pool", label: "Pool" },
+  { href: "/setup", label: "Setup" },
   { href: "/docs", label: "Docs" },
 ];
 
@@ -27,7 +30,7 @@ export function Header() {
         <div className="shell">
           <Link href="/" className="brand">
             <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">Aevum Starter Kit</span>
+            <span className="brand-name">Kini</span>
           </Link>
           <nav className="nav" aria-label="Main">
             {links.map((l) => {
@@ -66,6 +69,7 @@ export function Header() {
           </div>
         </div>
       </header>
+      <DevBar />
       {switchingTo && (
         <div className="banner info" role="status">
           <div className="shell">

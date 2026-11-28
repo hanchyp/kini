@@ -2,6 +2,28 @@
 
 Catatan status kerja agar sesi/agent berikutnya bisa melanjutkan tanpa konteks percakapan.
 
+## 2026-11-28 — M3 web happy path
+
+### Selesai
+- Halaman: `/` Overview (statistik pool, 3 peran, alur 8 langkah), `/supplier` (buat tagihan, minta penawaran, cairkan, batal), `/buyer` (jaminan & limit, setujui, bayar, tandai default), `/pool` (setor, tarik, daftar tagihan didanai). Setup starter kit pindah ke `/setup`.
+- `web/src/lib/kini.ts`: hook baca pool/invoice/buyer/LP + `useTx` (simulate → kirim → tunggu receipt → refresh).
+- **Akun dev satu klik** (fork saja): Lina (LP), Acme Corp (buyer), Studio Nara (supplier), Shady Co (buyer yang default). Tombol +1,000 tUSD8, +90 s, +1 day. Ingat akun lewat reconnect wagmi.
+- `/api/quote` (underwriter versi M3, harga deterministik + alasan), `/api/dev` (fund & time, fork saja).
+- **Diuji end-to-end di browser pada fork lokal:** setor LP 1.000 → jaminan Acme 400 → tagihan 400 (60 hari) → disetujui → penawaran 1,40% → supplier menerima 394,38 seketika → +60 hari → Acme bayar 400 → pool 1.005,04 (LP +5,04). Jalur default: Shady Co jaminan 400 → tagihan 300 → dicairkan 298,06 → +4 hari → "Mark default" → jaminan disita 300,60, status buyer "Defaulted" permanen, pool 1.007,56.
+
+### Cara menjalankan lokal
+1. `anvil --fork-url https://rpc-test.qday.info --hardfork shanghai --chain-id 440050 --port 8555` (atau `pnpm fork`).
+2. `DEMO=true UNDERWRITER=0xa0Ee7A142d267C1f36714E4a8F75612F20a79720 pnpm deploy:fork` → salin alamat KiniPool ke `web/.env.local` (`NEXT_PUBLIC_NETWORKS=fork,aevum`, `NEXT_PUBLIC_POOL_FORK=…`).
+3. Web: `node web/node_modules/next/dist/bin/next dev web` (lihat catatan pnpm di bawah).
+
+### ⚠️ Temuan: pnpm lambat ±5 menit per perintah
+- Bukan antivirus/Node: `next dev` yang dipanggil langsung lewat `node` siap dalam ±3 detik, sedangkan lewat `pnpm` menggantung ±5 menit sebelum menjalankan apa pun (bahkan `pnpm --version` di folder repo). Kemungkinan pnpm menunggu timeout jaringan (cek versi/registry). Belum diselidiki tuntas.
+- Sementara: jalankan tool langsung (`node …/next`, `node_modules/.bin/tsx`, `forge`) dan pakai pnpm hanya untuk `install`.
+
+### Langkah berikutnya
+1. **M4:** relayer gasless — semua aksi lewat tanda tangan (`*WithSig`, `*WithAuthorization`) + allowlist fungsi, simulate, rate limit; user tanpa tQDAY menjalankan seluruh alur.
+2. Tombol "Mark default" juga di halaman Pool (siapa saja boleh memanggil), sebelum keeper M6 mengotomatiskannya.
+
 ## 2026-11-28 — M2 `kini-core`
 
 ### Selesai

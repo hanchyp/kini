@@ -8,8 +8,12 @@ export interface Network {
   /** Short name for the network switcher. */
   label: string;
   chain: Chain;
-  /** Your Checkout on this network, if you deployed one. */
+  /** Your Checkout on this network, if you deployed one (starter kit example). */
   checkout?: Address;
+  /** KiniPool on this network (`pnpm deploy:fork`, DeployKini.s.sol on Aevum). */
+  pool?: Address;
+  /** Local chains (fork, anvil) offer one-click dev accounts and dev tools. */
+  local: boolean;
   /** Only scan events from this block onward on the Activity page. */
   deployBlock?: bigint;
   /** Explorer links only make sense on the real testnet. */
@@ -26,24 +30,30 @@ const all: Record<NetworkKey, Network> = {
     label: "Aevum testnet",
     chain: aevumTestnet,
     checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_AEVUM),
+    pool: address(process.env.NEXT_PUBLIC_POOL_AEVUM),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM),
     hasExplorer: true,
+    local: false,
   },
   fork: {
     key: "fork",
     label: "Local fork",
     chain: aevumFork,
     checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_FORK),
+    pool: address(process.env.NEXT_PUBLIC_POOL_FORK),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_FORK),
     hasExplorer: false,
+    local: true,
   },
   local: {
     key: "local",
     label: "Local anvil",
     chain: localAnvil,
     checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_LOCAL),
+    pool: address(process.env.NEXT_PUBLIC_POOL_LOCAL),
     deployBlock: undefined,
     hasExplorer: false,
+    local: true,
   },
 };
 
@@ -72,4 +82,4 @@ export function networkByKey(key: string | null | undefined): Network | undefine
 export const walletConnectProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID || undefined;
 
 /** Where the "Source" links and the clone command on the Docs page point. Override it for a fork or a preview deploy. */
-export const repoUrl = (process.env.NEXT_PUBLIC_REPO_URL?.trim() || "https://github.com/qday-io/aevum-starter-kit").replace(/\.git$|\/+$/g, "");
+export const repoUrl = (process.env.NEXT_PUBLIC_REPO_URL?.trim() || "https://github.com/hanchyp/kini").replace(/\.git$|\/+$/g, "");
