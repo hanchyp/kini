@@ -1,0 +1,21 @@
+{
+  "name": "@kini/core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Kini shared logic: EIP-712 typed data, EIP-3009 nonces, pricing math and the KiniPool ABI. Mirrors contracts/src/lib/KiniTypes.sol and KiniPool.sol.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "tsx --test src/kini.test.ts"
+  },
+  "peerDependencies": {
+    "viem": "^2.57.0"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15",
+    "viem": "2.57.12"
+  }
+}
