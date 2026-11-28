@@ -13,6 +13,17 @@ remappings = [
   "forge-std/=lib/forge-std/src/",
 ]
 
+# Kini: invariant checks loop over every invoice the handler created, so the default
+# 256 runs x 500 calls takes ~16 minutes. 128 x 200 keeps 25,600 random calls per invariant.
+# Run the full default with: FOUNDRY_PROFILE=deep forge test --match-path "test/invariant/*"
+[profile.default.invariant]
+runs = 128
+depth = 200
+
+[profile.deep.invariant]
+runs = 256
+depth = 500
+
 [rpc_endpoints]
 aevum = "https://rpc-test.qday.info"
 local = "http://127.0.0.1:8545"

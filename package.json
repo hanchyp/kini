@@ -1,8 +1,8 @@
 {
-  "name": "aevum-starter-kit",
+  "name": "kini",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for building on QDay Aevum testnet: Foundry contracts, a Next.js app and TypeScript examples.",
+  "description": "Kini: invoice financing (get paid now) on QDay Aevum testnet. Based on Aevum Starter Kit (MIT, PQA Labs).",
   "license": "MIT",
   "packageManager": "pnpm@10.8.1",
   "engines": {
@@ -13,7 +13,13 @@
     "build": "pnpm --filter web build",
     "typecheck": "pnpm -r typecheck",
     "example": "pnpm --filter examples run",
-    "check:shanghai": "node tools/check-shanghai.mjs contracts/out"
+    "check:shanghai": "node tools/check-shanghai.mjs contracts/out",
+    "contracts:build": "cd contracts && forge build && cd .. && node tools/check-shanghai.mjs contracts/out",
+    "contracts:test": "cd contracts && forge test --no-match-path \"test/fork/*\" -vv",
+    "contracts:test-fork": "cd contracts && forge test --match-path \"test/fork/*\" --fork-url https://rpc-test.qday.info -vv",
+    "check": "pnpm contracts:build && pnpm contracts:test && pnpm contracts:test-fork && pnpm -r typecheck",
+    "core:test": "pnpm --filter @kini/core test",
+    "abi": "node tools/gen-kini-abi.mjs"
   },
   "pnpm": {
     "overrides": {
