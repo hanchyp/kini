@@ -4,16 +4,18 @@ import { formatUsd, InvoiceStatus } from "@kini/core";
 import { useState, type ReactNode } from "react";
 import { parseUnits } from "viem";
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
-import { useBuyer, useChainNow, useInvoices, useKini, usePoolStats, useTokenBalance, useTx, type Invoice } from "@/lib/kini";
+import { useKiniActions } from "@/lib/actions";
+import { useBuyer, useChainNow, useInvoices, useKini, usePoolStats, useTokenBalance, type Invoice } from "@/lib/kini";
 
 export default function BuyerPage() {
-  const { pool, token, address, ready } = useKini();
+  const { pool, address, ready } = useKini();
   const { invoices } = useInvoices();
   const { gracePeriod } = usePoolStats();
   const buyer = useBuyer(address);
   const wallet = useTokenBalance(address);
   const now = useChainNow();
-  const tx = useTx();
+  const actions = useKiniActions();
+  const tx = actions.tx;
   const [amount, setAmount] = useState("400");
   const [done, setDone] = useState<string | null>(null);
 
@@ -30,7 +32,7 @@ export default function BuyerPage() {
     if (!address || !pool) return;
     const value = parseUnits(amount || "0", 6);
     setDone(null);
-    const ok = await tx.run("Adding collateral", [tx.approve(address, token, pool, value), tx.poolCall(address, pool, "depositCollateral", [value])]);
+    const ok = await tx.run("Adding collateral", actions.addCollateral(value));
     if (ok) setDone(`Collateral +${formatUsd(value)} tUSD8`);
   }
 
@@ -38,29 +40,28 @@ export default function BuyerPage() {
     if (!address || !pool) return;
     const value = parseUnits(amount || "0", 6);
     setDone(null);
-    const ok = await tx.run("Withdrawing collateral", [tx.poolCall(address, pool, "withdrawCollateral", [value, address])]);
+    const ok = await tx.run("Withdrawing collateral", actions.withdrawCollateral(value));
     if (ok) setDone(`Collateral −${formatUsd(value)} tUSD8`);
   }
 
   async function approve(inv: Invoice) {
     if (!address || !pool) return;
     setDone(null);
-    const ok = await tx.run(`Approving invoice #${inv.id}`, [tx.poolCall(address, pool, "approveInvoice", [inv.id])]);
+    const ok = await tx.run(`Approving invoice #${inv.id}`, actions.approveInvoice(inv.id));
     if (ok) setDone(`Invoice #${inv.id} approved. The supplier can now cash it out.`);
   }
 
   async function pay(inv: Invoice) {
     if (!address || !pool) return;
     setDone(null);
-    // Approve a little above what is owed now: a late fee may tick up while the wallet is open.
-    const ok = await tx.run(`Paying invoice #${inv.id}`, [tx.approve(address, token, pool, inv.owed + inv.faceAmount / 100n), tx.poolCall(address, pool, "repay", [inv.id])]);
+    const ok = await tx.run(`Paying invoice #${inv.id}`, actions.repay(inv));
     if (ok) setDone(`Invoice #${inv.id} paid`);
   }
 
   async function markDefault(inv: Invoice) {
     if (!address || !pool) return;
     setDone(null);
-    const ok = await tx.run(`Marking invoice #${inv.id} as defaulted`, [tx.poolCall(address, pool, "markDefault", [inv.id])]);
+    const ok = await tx.run(`Marking invoice #${inv.id} as defaulted`, actions.markDefault(inv.id));
     if (ok) setDone(`Invoice #${inv.id} defaulted: collateral moved to the pool`);
   }
 
@@ -117,7 +118,7 @@ export default function BuyerPage() {
               Withdraw
             </button>
           </div>
-          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} />
+          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} gasless={actions.gasless.on} />
         </section>
 
         <div className="stack" style={{ flex: "1.6 1 480px" }}>

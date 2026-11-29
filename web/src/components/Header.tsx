@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAccount } from "wagmi";
 import { networks, repoUrl } from "@/lib/env";
 import { DevBar } from "./DevBar";
+import { GaslessToggle } from "./KiniUi";
 import { GitHubIcon } from "./Icons";
 import { useNetwork } from "@/lib/network";
 
@@ -65,6 +66,7 @@ export function Header() {
                 ))}
               </div>
             )}
+            <GaslessToggle />
             <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
           </div>
         </div>

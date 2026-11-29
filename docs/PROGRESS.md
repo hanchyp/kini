@@ -2,6 +2,17 @@
 
 Catatan status kerja agar sesi/agent berikutnya bisa melanjutkan tanpa konteks percakapan.
 
+## 2026-11-29 — M4 relayer gasless
+
+### Selesai
+- `/api/kini/relay` (GET status, POST aksi): hanya KiniPool di jaringan itu, hanya 10 aksi ber-allowlist, tanda tangan user wajib (EIP-712 / EIP-3009), jumlah minimum 1 tUSD8, jendela tanda tangan ≤ 1 jam (waktu chain), simulate dulu, rate limit per IP & penanda tangan, batas harian, kunci in-flight sampai receipt.
+- `web/src/lib/actions.ts`: setiap aksi memilih gasless (tanda tangan → relayer) atau transaksi wallet; saklar **Gasless on/off** di header; notifikasi "no gas paid by you".
+- **Diuji di browser (fork):** setor LP 1.000, jaminan Acme 400, buat tagihan, setujui, cairkan (394,38), bayar 400, tarik 1.005,03 — semuanya gasless. Saldo tQDAY Lina, Acme, Studio tetap **tepat 10.000** sebelum & sesudah; hanya relayer (akun #8) yang berkurang.
+
+### Langkah berikutnya
+1. **M5:** underwriter agent — skor deterministik + penjelasan LLM (Claude), batas permintaan, quote fee on-chain sebagai bukti "agent dibayar per analisis".
+2. M6: keeper (autopay EIP-3009 pra-tanda-tangan saat jatuh tempo, poke, markDefault, pengingat).
+
 ## 2026-11-28 — M3 web happy path
 
 ### Selesai

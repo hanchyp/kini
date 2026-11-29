@@ -317,3 +317,8 @@ ol.flow { margin: 0; padding-left: 22px; display: flex; flex-direction: column; 
 .devbar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; }
 .devbar-msg { width: 100%; font-size: 13px; color: #ffd2b0; }
 @media (max-width: 640px) { .devbar-tools { margin-left: 0; } }
+.gasless-toggle { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.gasless-toggle[aria-checked="true"] { border-color: var(--good-line); background: var(--good-bg); color: var(--good); }
+.gasless-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.gasless-toggle[aria-checked="true"] .gasless-dot { background: var(--good); }
+.gas-note { font-weight: 500; opacity: 0.85; }

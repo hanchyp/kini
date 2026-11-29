@@ -5,6 +5,7 @@ import { formatUsd, InvoiceStatus, statusLabel } from "@kini/core";
 import type { ReactNode } from "react";
 import type { Address, Hash } from "viem";
 import { devName } from "@/lib/devAccounts";
+import { useGasless } from "@/lib/actions";
 import type { Invoice } from "@/lib/kini";
 import { useNetwork } from "@/lib/network";
 import { short } from "@/lib/order";
@@ -53,9 +54,26 @@ export function relative(target: bigint, now: bigint): string {
   return d >= 0 ? `in ${unit}` : `${unit} ago`;
 }
 
-export function TxNotice({ busy, error, hash, done }: { busy: string | null; error: string | null; hash: Hash | null; done?: string | null }) {
+export function TxNotice({
+  busy,
+  error,
+  hash,
+  done,
+  gasless,
+}: {
+  busy: string | null;
+  error: string | null;
+  hash: Hash | null;
+  done?: string | null;
+  gasless?: boolean;
+}) {
   const { net } = useNetwork();
-  if (busy) return <div className="notice info" role="status">{busy}… check your wallet if it asks.</div>;
+  if (busy)
+    return (
+      <div className="notice info" role="status">
+        {busy}… {gasless ? "sign in your wallet; the relayer pays the gas." : "check your wallet if it asks."}
+      </div>
+    );
   if (error)
     return (
       <div className="notice bad" role="alert">
@@ -67,7 +85,10 @@ export function TxNotice({ busy, error, hash, done }: { busy: string | null; err
     return (
       <div className="notice good" role="status">
         <div className="row-between">
-          <strong>{done}</strong>
+          <strong>
+            {done}
+            {gasless && <span className="gas-note"> · no gas paid by you</span>}
+          </strong>
           {hash && net.hasExplorer && (
             <a href={txUrl(hash)} target="_blank" rel="noreferrer">
               View on explorer
@@ -100,5 +121,17 @@ export function NeedsPool() {
         <code>web/.env.local</code>.
       </span>
     </div>
+  );
+}
+
+/** Header switch: sign-only (relayer pays gas) or send from the wallet. */
+export function GaslessToggle() {
+  const { available, on, set } = useGasless();
+  if (!available) return null;
+  return (
+    <button type="button" className="gasless-toggle" role="switch" aria-checked={on} onClick={() => set(!on)}>
+      <span className="gasless-dot" aria-hidden="true" />
+      Gasless {on ? "on" : "off"}
+    </button>
   );
 }

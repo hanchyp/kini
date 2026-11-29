@@ -4,16 +4,18 @@ import { formatUsd, InvoiceStatus } from "@kini/core";
 import { useState } from "react";
 import { parseUnits } from "viem";
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
-import { useChainNow, useInvoices, useKini, useLp, usePoolStats, useTokenBalance, useTx } from "@/lib/kini";
+import { useKiniActions } from "@/lib/actions";
+import { useChainNow, useInvoices, useKini, useLp, usePoolStats, useTokenBalance } from "@/lib/kini";
 
 export default function PoolPage() {
-  const { pool, token, address, ready } = useKini();
+  const { pool, address, ready } = useKini();
   const stats = usePoolStats();
   const { invoices } = useInvoices();
   const lp = useLp(address);
   const wallet = useTokenBalance(address);
   const now = useChainNow();
-  const tx = useTx();
+  const actions = useKiniActions();
+  const tx = actions.tx;
   const [amount, setAmount] = useState("500");
   const [done, setDone] = useState<string | null>(null);
 
@@ -31,7 +33,7 @@ export default function PoolPage() {
     if (!address || !pool) return;
     const value = parseUnits(amount || "0", 6);
     setDone(null);
-    const ok = await tx.run("Depositing", [tx.approve(address, token, pool, value), tx.poolCall(address, pool, "deposit", [value])]);
+    const ok = await tx.run("Depositing", actions.deposit(value));
     if (ok) setDone(`Deposited ${formatUsd(value)} tUSD8`);
   }
 
@@ -40,7 +42,7 @@ export default function PoolPage() {
     // Withdraw what idle cash allows: all shares, or the share of them that cash covers.
     const shares = lp.maxWithdraw >= lp.value ? lp.shares : (lp.shares * lp.maxWithdraw) / lp.value;
     setDone(null);
-    const ok = await tx.run("Withdrawing", [tx.poolCall(address, pool, "withdraw", [shares, address])]);
+    const ok = await tx.run("Withdrawing", actions.withdraw(shares));
     if (ok) setDone("Withdrawn to your wallet");
   }
 
@@ -94,7 +96,7 @@ export default function PoolPage() {
               Withdraw available
             </button>
           </div>
-          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} />
+          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} gasless={actions.gasless.on} />
           <p className="fine">Pool shares are an internal record. They are not a token and cannot be transferred.</p>
         </section>
 

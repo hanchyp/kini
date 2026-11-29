@@ -6,7 +6,8 @@ import { isAddress, keccak256, parseUnits, stringToBytes, type Address, type Hex
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import { devRoles } from "@/lib/devAccounts";
 import { devAccount } from "@/lib/devKeys";
-import { useChainNow, useInvoices, useKini, usePoolStats, useTokenBalance, useTx, type Invoice } from "@/lib/kini";
+import { useKiniActions } from "@/lib/actions";
+import { useChainNow, useInvoices, useKini, usePoolStats, useTokenBalance, type Invoice } from "@/lib/kini";
 
 interface Offer {
   invoiceId: bigint;
@@ -25,7 +26,8 @@ export default function SupplierPage() {
   const { minTenor } = usePoolStats();
   const wallet = useTokenBalance(address);
   const now = useChainNow();
-  const tx = useTx();
+  const actions = useKiniActions();
+  const tx = actions.tx;
 
   const demoBuyers = net.local ? devRoles.filter((r) => r.role.startsWith("buyer")) : [];
   const [buyer, setBuyer] = useState<string>(demoBuyers[0] ? devAccount(demoBuyers[0].index).address : "");
@@ -50,7 +52,7 @@ export default function SupplierPage() {
     // Only the document hash goes on chain; the invoice itself stays with you and the buyer.
     const refHash = keccak256(stringToBytes(reference));
     setDone(null);
-    const ok = await tx.run("Creating invoice", [tx.poolCall(address, pool, "createInvoice", [buyer as Address, face, due, refHash])]);
+    const ok = await tx.run("Creating invoice", actions.createInvoice(buyer as Address, face, due, refHash));
     if (ok) setDone("Invoice sent. It shows up for the buyer to approve.");
   }
 
@@ -76,16 +78,8 @@ export default function SupplierPage() {
 
   async function accept() {
     if (!address || !pool || !offer) return;
-    const q = offer.quote;
-    const quote = {
-      invoiceId: BigInt(q.invoiceId),
-      discountBps: q.discountBps,
-      quoteFee: BigInt(q.quoteFee),
-      feeRecipient: q.feeRecipient,
-      validUntil: BigInt(q.validUntil),
-    };
     setDone(null);
-    const ok = await tx.run(`Cashing out invoice #${offer.invoiceId}`, [tx.poolCall(address, pool, "financeInvoice", [quote.invoiceId, quote, offer.signature])]);
+    const ok = await tx.run(`Cashing out invoice #${offer.invoiceId}`, actions.finance(offer));
     if (ok) {
       setDone(`Received ${formatUsd(offer.advance)} tUSD8 for invoice #${offer.invoiceId}`);
       setOffer(null);
@@ -95,7 +89,7 @@ export default function SupplierPage() {
   async function cancel(inv: Invoice) {
     if (!address || !pool) return;
     setDone(null);
-    const ok = await tx.run(`Cancelling invoice #${inv.id}`, [tx.poolCall(address, pool, "cancelInvoice", [inv.id])]);
+    const ok = await tx.run(`Cancelling invoice #${inv.id}`, actions.cancel(inv.id));
     if (ok) setDone(`Invoice #${inv.id} cancelled`);
   }
 
@@ -167,7 +161,7 @@ export default function SupplierPage() {
           <button type="button" className="btn" disabled={!ready || Boolean(tx.busy) || !isAddress(buyer) || !Number(amount)} onClick={() => void create()}>
             Send invoice
           </button>
-          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} />
+          <TxNotice busy={tx.busy} error={tx.error} hash={tx.lastHash} done={done} gasless={actions.gasless.on} />
         </section>
 
         <div className="stack" style={{ flex: "1.6 1 480px" }}>
