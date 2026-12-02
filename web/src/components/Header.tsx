@@ -9,6 +9,7 @@ import { DevBar } from "./DevBar";
 import { GaslessToggle } from "./KiniUi";
 import { GitHubIcon } from "./Icons";
 import { useNetwork } from "@/lib/network";
+import { useKeeperHeartbeat } from "@/lib/kini";
 
 const links = [
   { href: "/", label: "Overview" },
@@ -24,6 +25,7 @@ export function Header() {
   const { isConnected, chainId } = useAccount();
   const { net, select, switchingTo, switchError } = useNetwork();
   const wrongNetwork = isConnected && chainId !== net.chain.id && !switchingTo;
+  useKeeperHeartbeat();
 
   return (
     <>

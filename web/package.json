@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aevum-kit/aevum": "workspace:*",
+    "@anthropic-ai/sdk": "^1.16.0",
     "@kini/core": "workspace:*",
     "@rainbow-me/rainbowkit": "2.2.11",
     "@tanstack/react-query": "5.90.2",

@@ -306,6 +306,8 @@ function approveInvoice(uint256 id) external;
 function approveInvoiceWithSig(uint256 id, uint256 deadline, bytes calldata buyerSig) external;
 function repay(uint256 id) external;                                 // dari allowance buyer (atau siapa saja atas nama buyer)
 function repayWithAuthorization(uint256 id, address from, uint256 amount, Authorization calldata auth) external;   // dipakai autopay keeper
+function setAutopay(uint256 id, Authorization calldata auth) external;   // simpan mandat autopay buyer (sig diverifikasi on-chain; lihat DECISIONS 2026-12-02)
+function autopayOf(uint256 id) external view returns (Authorization memory);
 ```
 
 **Supplier**
@@ -597,7 +599,7 @@ Prioritas: **alur demo utama end-to-end dulu**, lalu jalur default, lalu polish.
 | **M5 Underwriter agent** | Skor deterministik + Quote + penjelasan LLM | Quote ditolak kontrak jika di luar batas; LLM bisa dimatikan |
 | **M6 Keeper & default** | Autopay, poke, markDefault, pengingat | Skenario §13 langkah 5–6 tanpa intervensi manual |
 | **M7 Deploy Aevum** | Deploy parameter demo, seed pool, transaksi nyata | Alamat + ≥10 tx hash di README |
-| **M8 Polish & submit** | UX, Docs page, README, video, latihan pitch | Checklist §19 terpenuhi |
+| **M8 Polish** | UX, README | Alur lengkap mulus di Aevum; README berisi alamat, tx hash, cara menjalankan |
 
 Stretch: antrean penarikan LP, tranche senior/junior, atestasi buyer via registri identitas, invoice parsial (*partial financing*), multi-underwriter dengan stake.
 

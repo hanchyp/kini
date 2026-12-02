@@ -81,7 +81,7 @@ function reviveTypedData(raw: unknown): TypedDataDefinition {
     types,
     primaryType: data.primaryType,
     message: revive(data.primaryType, data.message),
-  } as TypedDataDefinition;
+  } as unknown as TypedDataDefinition;
 }
 
 export function devConnector(role: DevRole, localChains: Chain[]) {

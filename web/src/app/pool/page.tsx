@@ -5,10 +5,12 @@ import { useState } from "react";
 import { parseUnits } from "viem";
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import { useKiniActions } from "@/lib/actions";
-import { useChainNow, useInvoices, useKini, useLp, usePoolStats, useTokenBalance } from "@/lib/kini";
+import { txUrl } from "@aevum-kit/aevum";
+import { useChainNow, useInvoices, useKeeper, useKini, useLp, usePoolStats, useTokenBalance } from "@/lib/kini";
 
 export default function PoolPage() {
-  const { pool, address, ready } = useKini();
+  const { pool, address, ready, net } = useKini();
+  const keeper = useKeeper();
   const stats = usePoolStats();
   const { invoices } = useInvoices();
   const lp = useLp(address);
@@ -27,6 +29,7 @@ export default function PoolPage() {
       : 0;
   const financed = invoices.filter((i) => i.financedAt > 0n);
   const earned = financed.filter((i) => i.status === InvoiceStatus.Repaid).reduce((s, i) => s + i.lpIncome, 0n);
+  const agentFees = financed.reduce((s, i) => s + i.quoteFee, 0n);
   const losses = invoices.filter((i) => i.status === InvoiceStatus.Defaulted);
 
   async function deposit() {
@@ -70,6 +73,9 @@ export default function PoolPage() {
         </Stat>
         <Stat label="Income paid to LPs" hint={`${financed.length} invoices financed`}>
           <Usd value={earned} size="big" />
+        </Stat>
+        <Stat label="Paid to underwriter agent" hint={`${financed.length} analyses used, paid on-chain per quote`}>
+          <Usd value={agentFees} size="big" />
         </Stat>
       </section>
 
@@ -141,6 +147,35 @@ export default function PoolPage() {
           )}
         </section>
       </div>
+
+      <section className="card flush" aria-label="Keeper agent">
+        <div className="card-head row-between">
+          <h2>Keeper agent</h2>
+          <span className="fine">
+            {keeper.data?.keeper ? <Who address={keeper.data.keeper} /> : "not configured"}
+            {keeper.data?.lastRun ? ` · last run ${relative(BigInt(keeper.data.lastRun), now)}` : ""}
+          </span>
+        </div>
+        {(keeper.data?.events.length ?? 0) === 0 ? (
+          <p className="empty">Nothing collected yet. The keeper runs autopay, past-due upkeep and defaults on its own.</p>
+        ) : (
+          <ul className="keeper-log">
+            {keeper.data!.events.slice(0, 12).map((e, k) => (
+              <li key={`${e.hash ?? k}-${e.invoiceId}-${e.kind}`}>
+                <span className={`kind ${e.kind}`}>{e.kind}</span>
+                <span className="msg">{e.message}</span>
+                {e.hash && net.hasExplorer ? (
+                  <a href={txUrl(e.hash)} target="_blank" rel="noreferrer">
+                    tx
+                  </a>
+                ) : (
+                  e.hash && <span className="mono muted">{e.hash.slice(0, 10)}…</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

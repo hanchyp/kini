@@ -16,7 +16,7 @@ import {
 } from "@kini/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import type { Address, Hash, Hex } from "viem";
+import { parseSignature, type Address, type Hash, type Hex } from "viem";
 import { useConfig } from "wagmi";
 import { getBlock, readContract, signTypedData } from "wagmi/actions";
 import { useKini, useTx, type Invoice } from "./kini";
@@ -31,6 +31,7 @@ export interface SignedQuote {
 
 const PREF_KEY = "kini:gasless";
 const WINDOW = 600n; // signatures are valid for 10 minutes (the relayer accepts up to 1 hour)
+const AUTOPAY_LEAD = 86_400n; // autopay may run from 1 day before the due date (half the time left if sooner)
 
 // The user's gasless preference, shared by every component (header switch and pages).
 const prefListeners = new Set<() => void>();
@@ -97,9 +98,9 @@ export function useKiniActions() {
 
   /** EIP-3009 ReceiveWithAuthorization to the pool, bound to one action by its nonce. */
   const signReceive = useCallback(
-    async (from: Address, value: bigint, nonce: Hex) => {
-      const validAfter = 0n;
-      const validBefore = (await nowSec()) + WINDOW;
+    async (from: Address, value: bigint, nonce: Hex, window?: { validAfter: bigint; validBefore: bigint }) => {
+      const validAfter = window?.validAfter ?? 0n;
+      const validBefore = window?.validBefore ?? (await nowSec()) + WINDOW;
       const signature = await signTypedData(config, {
         account: from,
         ...checkoutTypedData(chainId, token, { from, to: pool!, value, validAfter, validBefore, nonce }),
@@ -219,6 +220,34 @@ export function useKiniActions() {
           return relay({ chainId, action: "repay", invoiceId: inv.id, from: me, amount: owed, auth });
         },
       ];
+    },
+
+    /**
+     * Autopay: the buyer pre-signs the on-time repayment (exactly the face amount, valid from shortly
+     * before the due date until the due date). It is stored on-chain with `setAutopay`; the keeper
+     * pays with it when the window opens. Nothing moves before then, and only into the pool.
+     */
+    autopay(inv: Invoice): Step[] {
+      const step = async (send: (auth: Awaited<ReturnType<typeof signReceive>>) => Promise<Hash | undefined>) => {
+        const now = await nowSec();
+        const left = inv.dueDate > now ? inv.dueDate - now : 0n;
+        const lead = left / 2n < AUTOPAY_LEAD ? left / 2n : AUTOPAY_LEAD;
+        const auth = await signReceive(me, inv.faceAmount, repayNonce(p, inv.id), {
+          validAfter: inv.dueDate - lead,
+          validBefore: inv.dueDate + 1n,
+        });
+        return send(auth);
+      };
+      if (!gasless.on)
+        return [
+          () =>
+            step(async (a) => {
+              const { v, r, s, yParity } = parseSignature(a.signature);
+              const auth = { validAfter: a.validAfter, validBefore: a.validBefore, v: v !== undefined ? Number(v) : 27 + (yParity ?? 0), r, s };
+              return tx.poolCall(me, p, "setAutopay", [inv.id, auth])();
+            }),
+        ];
+      return [() => step((auth) => relay({ chainId, action: "autopay", invoiceId: inv.id, from: me, auth }))];
     },
 
     markDefault(id: bigint): Step[] {

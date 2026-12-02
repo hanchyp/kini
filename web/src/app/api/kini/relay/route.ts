@@ -42,12 +42,13 @@ const hex = (v: unknown): v is Hex => typeof v === "string" && isHex(v);
 const bytes32 = (v: unknown): v is Hex => hex(v) && v.length === 66;
 const obj = (v: unknown): v is Body => typeof v === "object" && v !== null;
 
-/** EIP-3009 signature fields → KiniPool.Authorization. */
-function authorization(b: Body, now: bigint): { validAfter: bigint; validBefore: bigint; v: number; r: Hex; s: Hex } | string {
+/** EIP-3009 signature fields → KiniPool.Authorization. `longWindow` is only for autopay mandates,
+ *  whose window ends at the invoice's due date (the pool caps it there). */
+function authorization(b: Body, now: bigint, longWindow = false): { validAfter: bigint; validBefore: bigint; v: number; r: Hex; s: Hex } | string {
   const a = b.auth;
   if (!obj(a) || !isUint(a.validAfter) || !isUint(a.validBefore) || !hex(a.signature)) return "Malformed authorization.";
   const validBefore = BigInt(a.validBefore);
-  if (validBefore > now + MAX_WINDOW_SECONDS) return "Signature window is too long (max 1 hour).";
+  if (!longWindow && validBefore > now + MAX_WINDOW_SECONDS) return "Signature window is too long (max 1 hour).";
   try {
     const { v, r, s, yParity } = parseSignature(a.signature);
     return { validAfter: BigInt(a.validAfter), validBefore, v: v !== undefined ? Number(v) : 27 + (yParity ?? 0), r, s };
@@ -89,6 +90,19 @@ function build(b: Body, chainId: number, now: bigint): Call | string {
         args: [BigInt(b.invoiceId), b.from, BigInt(b.amount), auth],
         signer: b.from,
         flightKey: `${chainId}:invoice:${b.invoiceId}`,
+      };
+    }
+    // Store the buyer's pre-signed on-time repayment so the keeper can pay at the due date. The pool
+    // only accepts the buyer's signature for exactly this invoice's face, expiring by the due date.
+    case "autopay": {
+      if (!isUint(b.invoiceId) || !addr(b.from)) return "Malformed autopay.";
+      const auth = authorization(b, now, true);
+      if (typeof auth === "string") return auth;
+      return {
+        functionName: "setAutopay",
+        args: [BigInt(b.invoiceId), auth],
+        signer: b.from,
+        flightKey: `${chainId}:autopay:${b.invoiceId}`,
       };
     }
     case "create": {

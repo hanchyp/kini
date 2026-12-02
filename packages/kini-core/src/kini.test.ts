@@ -175,3 +175,56 @@ test("ABI exposes the functions the app needs", () => {
     assert.ok(names.has(fn), `missing ${fn}`);
   }
 });
+
+// ---- underwriter (deterministic pricing) ----
+import { underwrite, UW, type UnderwriteBuyer } from "./underwrite";
+
+const UW_PARAMS = { minDiscountBps: 10, maxDiscountBps: 1500, verifiedRatioBps: 5000, trustedRatioBps: 3000, tierVolume: 50_000_000n };
+const freshBuyer = (o: Partial<UnderwriteBuyer> = {}): UnderwriteBuyer => ({
+  collateral: 400_000_000n, exposure: 0n, onTimeVolume: 0n, lateCount: 0, overdueCount: 0, verified: false, defaulted: false, ...o,
+});
+const D60 = 60n * 86_400n;
+
+test("underwrite: unverified, fully secured buyer pays only the tenor price", () => {
+  const r = underwrite({ face: 400_000_000n, tenor: D60, buyer: freshBuyer(), params: UW_PARAMS });
+  assert.equal(r.decision, "offer");
+  if (r.decision !== "offer") return;
+  assert.equal(r.discountBps, UW.baseBps + 2 * UW.perThirtyDaysBps); // 140 bps = 1.40%, same as M3
+  assert.equal(r.score, 100);
+  assert.equal(r.grade, "A");
+  assert.equal(r.coverageBps, 10_000);
+});
+
+test("underwrite: verified buyer pays a credit premium, track record and late history move it", () => {
+  const partial = freshBuyer({ verified: true, collateral: 200_000_000n });
+  const a = underwrite({ face: 400_000_000n, tenor: D60, buyer: partial, params: UW_PARAMS });
+  const b = underwrite({ face: 400_000_000n, tenor: D60, buyer: { ...partial, onTimeVolume: 50_000_000n }, params: UW_PARAMS });
+  const c = underwrite({ face: 400_000_000n, tenor: D60, buyer: { ...partial, lateCount: 9 }, params: UW_PARAMS });
+  assert.ok(a.decision === "offer" && b.decision === "offer" && c.decision === "offer");
+  if (a.decision !== "offer" || b.decision !== "offer" || c.decision !== "offer") return;
+  assert.equal(a.discountBps, 140 + UW.creditPremiumBps);
+  assert.equal(b.discountBps, a.discountBps - UW.trackRecordDiscountBps);
+  assert.equal(c.discountBps, a.discountBps + UW.maxLatePremiumBps); // capped
+  assert.ok(b.score > a.score && a.score > c.score);
+  // factors add up to the price
+  for (const r of [a, b, c]) assert.equal(r.factors.reduce((s, f) => s + f.bps, 0), r.discountBps);
+});
+
+test("underwrite: always inside the pool's range", () => {
+  const params = { ...UW_PARAMS, minDiscountBps: 200, maxDiscountBps: 250 };
+  for (const tenor of [60n, D60, 120n * 86_400n]) {
+    for (const lateCount of [0, 1, 5]) {
+      const r = underwrite({ face: 1_000_000n, tenor, buyer: freshBuyer({ verified: true, lateCount }), params });
+      assert.equal(r.decision, "offer");
+      if (r.decision !== "offer") continue;
+      assert.ok(r.discountBps >= 200 && r.discountBps <= 250);
+      assert.equal(r.factors.reduce((s, f) => s + f.bps, 0), r.discountBps);
+    }
+  }
+});
+
+test("underwrite: declines defaulted or overdue buyers and due invoices", () => {
+  assert.equal(underwrite({ face: 1n, tenor: D60, buyer: freshBuyer({ defaulted: true }), params: UW_PARAMS }).decision, "decline");
+  assert.equal(underwrite({ face: 1n, tenor: D60, buyer: freshBuyer({ overdueCount: 1 }), params: UW_PARAMS }).decision, "decline");
+  assert.equal(underwrite({ face: 1n, tenor: 0n, buyer: freshBuyer(), params: UW_PARAMS }).decision, "decline");
+});

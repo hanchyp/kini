@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { parseUnits } from "viem";
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import { useKiniActions } from "@/lib/actions";
-import { useBuyer, useChainNow, useInvoices, useKini, usePoolStats, useTokenBalance, type Invoice } from "@/lib/kini";
+import { useBuyer, useChainNow, useInvoices, useKeeper, useKini, usePoolStats, useTokenBalance, type Invoice } from "@/lib/kini";
 
 export default function BuyerPage() {
   const { pool, address, ready } = useKini();
@@ -18,6 +18,8 @@ export default function BuyerPage() {
   const tx = actions.tx;
   const [amount, setAmount] = useState("400");
   const [done, setDone] = useState<string | null>(null);
+  const [withAutopay, setWithAutopay] = useState(true);
+  const keeper = useKeeper(address);
 
   if (!pool) return <main className="shell"><NeedsPool /></main>;
 
@@ -47,8 +49,21 @@ export default function BuyerPage() {
   async function approve(inv: Invoice) {
     if (!address || !pool) return;
     setDone(null);
-    const ok = await tx.run(`Approving invoice #${inv.id}`, actions.approveInvoice(inv.id));
-    if (ok) setDone(`Invoice #${inv.id} approved. The supplier can now cash it out.`);
+    const steps = withAutopay ? [...actions.approveInvoice(inv.id), ...actions.autopay(inv)] : actions.approveInvoice(inv.id);
+    const ok = await tx.run(withAutopay ? `Approving invoice #${inv.id} with autopay` : `Approving invoice #${inv.id}`, steps);
+    if (ok)
+      setDone(
+        withAutopay
+          ? `Invoice #${inv.id} approved with autopay: the keeper pays ${formatUsd(inv.faceAmount)} tUSD8 from your wallet at the due date.`
+          : `Invoice #${inv.id} approved. The supplier can now cash it out.`,
+      );
+  }
+
+  async function turnOnAutopay(inv: Invoice) {
+    if (!address || !pool) return;
+    setDone(null);
+    const ok = await tx.run(`Turning on autopay for invoice #${inv.id}`, actions.autopay(inv));
+    if (ok) setDone(`Autopay on for invoice #${inv.id}.`);
   }
 
   async function pay(inv: Invoice) {
@@ -123,8 +138,12 @@ export default function BuyerPage() {
 
         <div className="stack" style={{ flex: "1.6 1 480px" }}>
           <section className="card flush" aria-label="Waiting for your approval">
-            <div className="card-head">
+            <div className="card-head row-between">
               <h2>Waiting for your approval</h2>
+              <label className="inline-check">
+                <input type="checkbox" checked={withAutopay} onChange={(e) => setWithAutopay(e.target.checked)} />
+                <span>Autopay at the due date</span>
+              </label>
             </div>
             {toApprove.length === 0 ? (
               <p className="empty">No invoices waiting.</p>
@@ -141,6 +160,18 @@ export default function BuyerPage() {
             )}
           </section>
 
+          {(keeper.data?.reminders.length ?? 0) > 0 && (
+            <section className="card stack" aria-label="Reminders from the keeper">
+              <h2>Reminders</h2>
+              {keeper.data!.reminders.map((r) => (
+                <div key={`${r.invoiceId}:${r.level}`} className={`notice ${r.level === "bad" ? "bad" : "warn"}`} role="status">
+                  <span>{r.message}</span>
+                </div>
+              ))}
+              <p className="fine">Sent by the keeper agent, which checks every invoice on each run.</p>
+            </section>
+          )}
+
           <section className="card flush" aria-label="To pay">
             <div className="card-head">
               <h2>To pay</h2>
@@ -154,6 +185,7 @@ export default function BuyerPage() {
                 showOwed
                 action={(i) => (
                   <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                    <AutopayCell inv={i} now={now} busy={!ready || Boolean(tx.busy)} onTurnOn={() => void turnOnAutopay(i)} />
                     <button type="button" className="btn small" disabled={!ready || Boolean(tx.busy)} onClick={() => void pay(i)}>
                       Pay {formatUsd(i.owed)}
                     </button>
@@ -179,6 +211,24 @@ export default function BuyerPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Autopay state of an open invoice: scheduled, or a button to schedule it while it is still on time. */
+function AutopayCell({ inv, now, busy, onTurnOn }: { inv: Invoice; now: bigint; busy: boolean; onTurnOn: () => void }) {
+  const open = inv.status === InvoiceStatus.Approved || inv.status === InvoiceStatus.Financed;
+  if (!open) return null;
+  if (inv.autopayBefore > 0n && now < inv.autopayBefore)
+    return (
+      <span className="status-pill good" title={`The keeper may pay from ${relative(inv.autopayAfter, now)} until the due date`}>
+        {now >= inv.autopayAfter ? "Autopay running" : `Autopay ${relative(inv.autopayAfter, now)}`}
+      </span>
+    );
+  if (now >= inv.dueDate) return null;
+  return (
+    <button type="button" className="btn small ghost" disabled={busy} onClick={onTurnOn}>
+      Autopay
+    </button>
   );
 }
 

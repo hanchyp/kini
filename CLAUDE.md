@@ -27,7 +27,7 @@ Target: juara 1 Aevum Builder Challenge #1 (deadline submission **2026-12-11 08:
 
 ## Fokus saat ini: MVP
 
-Urutan milestone (detail & definition of done di SPEC §17): M0 setup → M1 kontrak + test → M2 `kini-core` (hash TS == Solidity) → M3 web happy path → M4 relayer gasless → M5 underwriter agent → M6 keeper & default → M7 deploy Aevum → M8 polish & submit.
+Urutan milestone (detail & definition of done di SPEC §17): M0 setup → M1 kontrak + test → M2 `kini-core` (hash TS == Solidity) → M3 web happy path → M4 relayer gasless → M5 underwriter agent → M6 keeper & default → M7 deploy Aevum → M8 polish (UX + README; video, pitch, Docs, submit dikerjakan pemilik terpisah).
 
 - Kerjakan satu milestone sampai *done* sebelum lanjut.
 - Vertical slice dulu (alur 3 peran end-to-end), polish UI belakangan — tapi pakai komponen & token warna yang rapi sejak awal.

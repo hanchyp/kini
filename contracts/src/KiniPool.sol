@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -14,6 +15,8 @@ import {KiniTypes} from "./lib/KiniTypes.sol";
 
 /// @notice EIP-3009 (USDC-style) signed transfers. tUSD8 on Aevum implements this.
 interface IERC3009Receive {
+    function DOMAIN_SEPARATOR() external view returns (bytes32);
+
     function receiveWithAuthorization(
         address from,
         address to,
@@ -151,6 +154,8 @@ contract KiniPool is EIP712, Ownable2Step, ReentrancyGuard, Nonces {
     mapping(uint256 id => Invoice) internal _invoices;
     mapping(address buyer => Buyer) internal _buyers;
     mapping(uint256 id => uint256) internal _rateOf;
+    /// Buyer-signed on-time repayments the keeper may execute (autopay). See `setAutopay`.
+    mapping(uint256 id => Authorization) internal _autopay;
 
     uint256 public totalShares;
     mapping(address lp => uint256) public sharesOf;
@@ -191,6 +196,7 @@ contract KiniPool is EIP712, Ownable2Step, ReentrancyGuard, Nonces {
     );
     event InvoiceRepaid(uint256 indexed id, address indexed payer, uint256 amount, bool late);
     event InvoicePoked(uint256 indexed id);
+    event AutopaySet(uint256 indexed id, address indexed buyer, uint256 validAfter, uint256 validBefore);
     event InvoiceDefaulted(uint256 indexed id, address indexed buyer, uint256 seized, uint256 loss);
     event InvoiceRecovered(uint256 indexed id, address indexed payer, uint256 amount);
     event BuyerVerified(address indexed buyer, bool verified, address attester);
@@ -227,6 +233,7 @@ contract KiniPool is EIP712, Ownable2Step, ReentrancyGuard, Nonces {
     error BadSignature();
     error Paused();
     error ParamOutOfRange();
+    error BadAutopay();
 
     // ------------------------------------------------------------------ construction
 
@@ -388,6 +395,47 @@ contract KiniPool is EIP712, Ownable2Step, ReentrancyGuard, Nonces {
         if (amount != owed) revert AmountMismatch();
         _pullWithAuthorization(from, amount, authorizationNonce(ACTION_REPAY, bytes32(id)), auth);
         if (forwardTo != address(0)) token.safeTransfer(forwardTo, amount);
+    }
+
+    /// EIP-3009 `ReceiveWithAuthorization` type, as tUSD8 (and MockUSD8) hash it.
+    bytes32 private constant RECEIVE_WITH_AUTHORIZATION_TYPEHASH = keccak256(
+        "ReceiveWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+    );
+
+    /// @notice Store the buyer's pre-signed on-time repayment of invoice `id`, so the keeper can pay
+    ///         it at the due date (autopay). Anyone may submit it (the relayer does, gasless), but the
+    ///         pool only accepts a signature by the invoice's buyer, for exactly `faceAmount`, to this
+    ///         pool, with the invoice-bound repay nonce, expiring no later than the due date. So the
+    ///         stored authorization can only ever pay this invoice, on time, into the pool.
+    function setAutopay(uint256 id, Authorization calldata auth) external {
+        Invoice storage inv = _invoices[id];
+        if (inv.status != Status.Approved && inv.status != Status.Financed) revert BadStatus();
+        if (
+            auth.validAfter >= auth.validBefore || auth.validBefore <= block.timestamp
+                || auth.validBefore > uint256(inv.dueDate) + 1
+        ) revert BadAutopay();
+        bytes32 structHash = keccak256(
+            abi.encode(
+                RECEIVE_WITH_AUTHORIZATION_TYPEHASH,
+                inv.buyer,
+                address(this),
+                uint256(inv.faceAmount),
+                auth.validAfter,
+                auth.validBefore,
+                authorizationNonce(ACTION_REPAY, bytes32(id))
+            )
+        );
+        bytes32 digest =
+            MessageHashUtils.toTypedDataHash(IERC3009Receive(address(token)).DOMAIN_SEPARATOR(), structHash);
+        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(digest, auth.v, auth.r, auth.s);
+        if (err != ECDSA.RecoverError.NoError || signer != inv.buyer) revert BadSignature();
+        _autopay[id] = auth;
+        emit AutopaySet(id, inv.buyer, auth.validAfter, auth.validBefore);
+    }
+
+    /// @notice The stored autopay authorization of invoice `id` (all zero when none).
+    function autopayOf(uint256 id) external view returns (Authorization memory) {
+        return _autopay[id];
     }
 
     /// @notice After the due date, move a financed invoice's income out of accrual and mark the

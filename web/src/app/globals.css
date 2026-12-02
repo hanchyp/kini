@@ -322,3 +322,30 @@ ol.flow { margin: 0; padding-left: 22px; display: flex; flex-direction: column; 
 .gasless-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
 .gasless-toggle[aria-checked="true"] .gasless-dot { background: var(--good); }
 .gas-note { font-weight: 500; opacity: 0.85; }
+
+/* ---- underwriter agent analysis (supplier offer) ---- */
+.uw { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.uw-head { display: flex; align-items: center; gap: 12px; }
+.uw-head > div { display: flex; flex-direction: column; gap: 2px; }
+.grade { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 20px; border: 1px solid; }
+.grade-A, .grade-B { color: var(--good); background: var(--good-bg); border-color: var(--good-line); }
+.grade-C { color: var(--accent-text); background: var(--accent-soft); border-color: var(--line-info); }
+.grade-D { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
+.grade-E { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-line); }
+.uw-explain { margin: 0; color: var(--text); font-size: 14px; line-height: 1.55; padding-left: 12px; border-left: 2px solid var(--accent); }
+.uw-explain .fine { display: block; margin-top: 4px; }
+table.uw-factors td { font-size: 13px; padding-top: 6px; padding-bottom: 6px; color: var(--text-2); }
+table.uw-factors tr.total td { color: var(--text); font-weight: 600; border-top: 1px solid var(--line-strong); }
+
+/* ---- keeper / autopay ---- */
+.inline-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.inline-check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.keeper-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.keeper-log li { display: flex; gap: 10px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text-2); }
+.keeper-log li:first-child { border-top: 0; }
+.keeper-log .kind { flex: none; min-width: 72px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.keeper-log .kind.autopay { color: var(--good); }
+.keeper-log .kind.poke { color: var(--accent-text); }
+.keeper-log .kind.default { color: var(--bad); }
+.keeper-log .kind.error { color: var(--warn); }
+.keeper-log .msg { flex: 1 1 auto; min-width: 0; }

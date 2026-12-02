@@ -2,6 +2,45 @@
 
 Catatan status kerja agar sesi/agent berikutnya bisa melanjutkan tanpa konteks percakapan.
 
+## 2026-12-02 — M6 keeper & default
+
+### Selesai
+- **Kontrak:** `setAutopay(id, auth)` + `autopayOf(id)` + error `BadAutopay` + event `AutopaySet`. Mandat EIP-3009 buyer diverifikasi on-chain (penanda tangan = buyer, nilai = face, nonce repay invoice, berakhir ≤ due date). 6 test baru (`test_setAutopay_*`), total kontrak 76 test. ABI diperbarui (`pnpm abi`).
+- **Relayer:** aksi `autopay` → `setAutopay` (gasless).
+- **Keeper** `web/src/lib/keeper.ts`: autopay saat jendela terbuka (cek saldo dulu), `poke` setelah jatuh tempo, `markDefault` setelah grace, pengingat (H-3 tanpa autopay, saldo kurang, overdue). `GET /api/cron/keeper` (publik 1×/10 dtk per jaringan, tanpa batas dengan `CRON_SECRET`), `GET /api/keeper` (status, aktivitas, pengingat per buyer).
+- **Pemicu:** heartbeat 10 dtk dari header aplikasi, `pnpm keeper` (`tools/keeper-loop.mjs`, env `KEEPER_URL`, `CRON_SECRET`, `KEEPER_EVERY`).
+- **UI:** Buyer: centang "Autopay at the due date" saat approve, kolom autopay per tagihan (status / tombol), kartu Reminders dari keeper. Pool: panel "Keeper agent" (aktivitas + tx).
+- **Diuji di fork (cast + relayer + keeper, tanpa langkah manual setelah setup):**
+  - §13 langkah 5: Acme jaminan 400 → tagihan 400 jatuh tempo 3 menit → approve → mandat autopay lewat relayer → dicairkan → keeper diam sebelum jendela → +100 dtk → keeper menagih 400, status Repaid, `onTimeVolume` 400.
+  - §13 langkah 6: Shady jaminan 400 → tagihan 300 dicairkan tanpa autopay → keeper: pengingat "due in 2 min, autopay off" → lewat jatuh tempo: `poke` + pengingat overdue → lewat grace: `markDefault`, jaminan disita 300,30, Shady `defaulted=true`, NAV pool 1.003,78 → 1.004,26. Run berikutnya tidak mengirim apa pun.
+  - Saldo kurang: keeper tidak mengirim tx, pengingat "wallet holds 10.00 of the 50.00 tUSD8 due".
+  - Throttle: 8 pemicu publik beruntun → 1 jalan, 7 ditolak.
+- Halaman `/buyer`, `/pool`, `/supplier` 200; typecheck web bersih.
+
+### Belum diuji
+- UI autopay & panel keeper belum dilihat di browser (hanya SSR 200 + typecheck); alur approve + autopay dari tombol belum diklik.
+- Jalur non-gasless autopay (`setAutopay` dari wallet) belum dicoba.
+
+### Langkah berikutnya
+1. **M7:** deploy Aevum (KiniPool baru dengan `setAutopay`), seed pool, ≥10 tx hash di README; tentukan hosting + pemicu keeper (Vercel + `pnpm keeper`/cron eksternal).
+
+## 2026-12-02 — M5 underwriter agent
+
+### Selesai
+- `packages/kini-core/src/underwrite.ts`: skor deterministik (tenor + premi kredit, track record, riwayat telat, cover jaminan), skor 0–100, grade A–E, daftar faktor dengan efek bps (jumlahnya = potongan final), selalu di dalam rentang pool; tolak buyer default/overdue. 4 test baru → `kini.test.ts` **13/13 lulus**.
+- `web/src/lib/explain.ts`: penjelasan Claude (`claude-opus-5-5`, effort low, fallback default) dari angka saja; cache 10 menit; mati tanpa `ANTHROPIC_API_KEY`; gagal → null.
+- `/api/quote`: pakai `underwrite`, rate limit (12/menit/IP, 6/menit/invoice → 429), `GET` untuk info agent, respons berisi `analysis` + `explanation`.
+- UI Supplier: kartu agent (grade, skor, coverage, penjelasan Claude, tabel faktor, alamat agent penerima fee). UI Pool: stat "Paid to underwriter agent".
+- **Diuji di fork (cast + API):** jaminan 400 → tagihan 400/60 hari → disetujui → quote 1,40%, advance 394,38, grade A → `financeInvoice` dengan quote itu diterima kontrak: supplier +394,38, agent **+0,02 tUSD8 on-chain**. Permintaan ke-7 per invoice → 429. Halaman `/supplier` & `/pool` 200. Typecheck web bersih.
+- Batas harga dari kontrak (`BadQuote`, `QuoteExpired`) sudah dites sejak M1.
+
+### Belum diuji
+- Panggilan Claude sungguhan: belum ada `ANTHROPIC_API_KEY` di mesin ini. Isi di `web/.env.local`, minta quote dari halaman Supplier, dan pastikan paragraf penjelasan muncul.
+- Tampilan kartu agent belum dilihat di browser (hanya SSR 200 + typecheck).
+
+### Langkah berikutnya
+1. **M6:** keeper (autopay EIP-3009 pra-tanda-tangan saat jatuh tempo, poke, markDefault, pengingat).
+
 ## 2026-11-29 — M4 relayer gasless
 
 ### Selesai

@@ -2,8 +2,8 @@
 
 import { erc20Abi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
 import { kiniPoolAbi, type InvoiceStatus } from "@kini/core";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
 import type { Abi, Address, Hash } from "viem";
 import { useAccount, useConfig, useReadContract, useReadContracts } from "wagmi";
 import { readContract, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
@@ -32,6 +32,9 @@ export interface Invoice {
   refHash: `0x${string}`;
   /** What repay() would charge now. */
   owed: bigint;
+  /** Stored autopay mandate window (both 0 when none). The keeper pays from `autopayAfter`. */
+  autopayAfter: bigint;
+  autopayBefore: bigint;
 }
 
 export interface BuyerState {
@@ -116,14 +119,24 @@ export function useInvoices() {
     contracts: ids.flatMap((id) => [
       { address: pool, abi: kiniPoolAbi, chainId, functionName: "invoiceOf", args: [id] } as const,
       { address: pool, abi: kiniPoolAbi, chainId, functionName: "amountOwed", args: [id] } as const,
+      { address: pool, abi: kiniPoolAbi, chainId, functionName: "autopayOf", args: [id] } as const,
     ]),
     query: { enabled: Boolean(pool) && n > 0, refetchInterval: REFRESH_MS },
   });
   const invoices: Invoice[] = [];
   ids.forEach((id, i) => {
-    const raw = q.data?.[i * 2]?.result as Omit<Invoice, "id" | "owed"> | undefined;
-    const owed = q.data?.[i * 2 + 1]?.result as bigint | undefined;
-    if (raw) invoices.push({ ...raw, id, status: Number(raw.status) as InvoiceStatus, owed: owed ?? 0n });
+    const raw = q.data?.[i * 3]?.result as Omit<Invoice, "id" | "owed" | "autopayAfter" | "autopayBefore"> | undefined;
+    const owed = q.data?.[i * 3 + 1]?.result as bigint | undefined;
+    const ap = q.data?.[i * 3 + 2]?.result as { validAfter: bigint; validBefore: bigint } | undefined;
+    if (raw)
+      invoices.push({
+        ...raw,
+        id,
+        status: Number(raw.status) as InvoiceStatus,
+        owed: owed ?? 0n,
+        autopayAfter: ap?.validAfter ?? 0n,
+        autopayBefore: ap?.validBefore ?? 0n,
+      });
   });
   return { ...q, invoices: invoices.reverse() };
 }
@@ -267,4 +280,74 @@ export function useTx() {
   );
 
   return { run, busy, error, lastHash, setError, poolCall, approve };
+}
+
+// ---- keeper agent ----
+
+export interface KeeperEventView {
+  at: string;
+  kind: "autopay" | "poke" | "default" | "error";
+  invoiceId: string;
+  buyer: Address;
+  message: string;
+  hash?: Hash;
+}
+export interface ReminderView {
+  invoiceId: string;
+  buyer: Address;
+  level: "info" | "warn" | "bad";
+  message: string;
+}
+export interface KeeperView {
+  keeper: Address | null;
+  lastRun: string | null;
+  events: KeeperEventView[];
+  reminders: ReminderView[];
+}
+
+/** What the keeper agent did lately, and its reminders (for `buyer` only when given). */
+export function useKeeper(buyer?: Address) {
+  const { chainId, pool } = useKini();
+  return useQuery({
+    queryKey: ["kini-keeper", chainId, buyer?.toLowerCase() ?? null],
+    queryFn: async () => {
+      const q = new URLSearchParams({ chainId: String(chainId) });
+      if (buyer) q.set("buyer", buyer);
+      const res = await fetch(`/api/keeper?${q}`);
+      if (!res.ok) throw new Error("Keeper status unavailable.");
+      return (await res.json()) as KeeperView;
+    },
+    enabled: Boolean(pool),
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+const HEARTBEAT_MS = 10_000;
+/**
+ * While the app is open, ask the server to run the keeper every 10 s. The server throttles public
+ * triggers and a run with nothing due sends nothing; a real cron (`pnpm keeper`, Vercel Cron)
+ * keeps it running when nobody has the app open.
+ */
+export function useKeeperHeartbeat() {
+  const { chainId, pool } = useKini();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!pool) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const res = await fetch(`/api/cron/keeper?chainId=${chainId}`, { cache: "no-store" });
+        const data = (await res.json()) as { results?: { sent?: unknown[] }[] };
+        if (!stopped && data.results?.some((r) => (r.sent?.length ?? 0) > 0)) void qc.invalidateQueries();
+      } catch {
+        // offline or server restarting: try again next tick
+      }
+    };
+    void tick();
+    const t = setInterval(() => void tick(), HEARTBEAT_MS);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
+  }, [chainId, pool, qc]);
 }

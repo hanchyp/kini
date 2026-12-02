@@ -4,6 +4,7 @@ import { formatUsd, InvoiceStatus } from "@kini/core";
 import { useState } from "react";
 import { isAddress, keccak256, parseUnits, stringToBytes, type Address, type Hex } from "viem";
 import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
+import type { Factor, Grade } from "@kini/core";
 import { devRoles } from "@/lib/devAccounts";
 import { devAccount } from "@/lib/devKeys";
 import { useKiniActions } from "@/lib/actions";
@@ -14,8 +15,19 @@ interface Offer {
   quote: { invoiceId: string; discountBps: number; quoteFee: string; feeRecipient: Address; validUntil: string };
   signature: Hex;
   advance: bigint;
-  reasons: string[];
+  underwriter: Address;
+  analysis: Analysis;
+  explanation: string | null;
 }
+
+interface Analysis {
+  score: number;
+  grade: Grade;
+  coverageBps: number;
+  factors: Factor[];
+}
+
+const pct = (bps: number) => `${bps > 0 ? "+" : bps < 0 ? "−" : ""}${(Math.abs(bps) / 100).toFixed(2)}%`;
 
 const UNITS = { min: 60n, h: 3_600n, d: 86_400n } as const;
 type Unit = keyof typeof UNITS;
@@ -189,11 +201,42 @@ export default function SupplierPage() {
                       <dt>Underwriter fee</dt>
                       <dd>{formatUsd(BigInt(offer.quote.quoteFee))} tUSD8</dd>
                     </dl>
-                    <ul className="reasons">
-                      {offer.reasons.map((r) => (
-                        <li key={r}>{r}</li>
-                      ))}
-                    </ul>
+                    <div className="uw">
+                      <div className="uw-head">
+                        <span className={`grade grade-${offer.analysis.grade}`} aria-label={`Risk grade ${offer.analysis.grade}`}>
+                          {offer.analysis.grade}
+                        </span>
+                        <div>
+                          <strong>Underwriter agent · score {offer.analysis.score}/100</strong>
+                          <span className="fine">
+                            Buyer collateral covers {Math.min(offer.analysis.coverageBps / 100, 999).toFixed(0)}% of what it owes after this invoice
+                          </span>
+                        </div>
+                      </div>
+                      {offer.explanation && (
+                        <p className="uw-explain">
+                          {offer.explanation}
+                          <span className="fine"> Written by Claude from the numbers below. The price itself is set by code and checked by the pool.</span>
+                        </p>
+                      )}
+                      <table className="data uw-factors">
+                        <tbody>
+                          {offer.analysis.factors.map((f) => (
+                            <tr key={f.code}>
+                              <td>{f.label}</td>
+                              <td className="right num">{f.code === "tenor" ? `${(f.bps / 100).toFixed(2)}%` : pct(f.bps)}</td>
+                            </tr>
+                          ))}
+                          <tr className="total">
+                            <td>Discount</td>
+                            <td className="right num">{(offer.quote.discountBps / 100).toFixed(2)}%</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <p className="fine">
+                        The {formatUsd(BigInt(offer.quote.quoteFee))} tUSD8 analysis fee goes on-chain to the agent <Who address={offer.underwriter} /> only if you cash out.
+                      </p>
+                    </div>
                     <div className="row" style={{ gap: 10 }}>
                       <button type="button" className="btn big" disabled={!ready || Boolean(tx.busy) || offerExpired} onClick={() => void accept()}>
                         Cash out {formatUsd(offer.advance)} tUSD8

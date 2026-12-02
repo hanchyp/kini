@@ -507,6 +507,95 @@ contract KiniPoolTest is KiniBase {
         pool.repayWithAuthorization(id, buyer, FACE, a);
     }
 
+    // ================================================================== autopay mandate
+
+    function _repayAuth(uint256 pk, address from, uint256 id, uint256 value, uint256 after_, uint256 before_)
+        internal
+        view
+        returns (KiniPool.Authorization memory)
+    {
+        return _authWindow(pk, from, value, pool.authorizationNonce(pool.ACTION_REPAY(), bytes32(id)), after_, before_);
+    }
+
+    function test_setAutopay_storedAndKeeperPaysOnTime() public {
+        uint256 id = _standardFinanced();
+        uint64 due = pool.invoiceOf(id).dueDate;
+        KiniPool.Authorization memory a = _repayAuth(buyerKey, buyer, id, FACE, due - 1 days, due + 1);
+
+        vm.expectEmit(true, true, false, true);
+        emit KiniPool.AutopaySet(id, buyer, due - 1 days, due + 1);
+        vm.prank(relayer); // anyone may submit it
+        pool.setAutopay(id, a);
+
+        KiniPool.Authorization memory stored = pool.autopayOf(id);
+        assertEq(stored.validBefore, due + 1);
+        assertEq(stored.r, a.r);
+
+        // the keeper (any address) executes the stored mandate at the due date
+        vm.warp(due);
+        vm.prank(makeAddr("keeper"));
+        pool.repayWithAuthorization(id, buyer, FACE, stored);
+        assertEq(uint8(pool.invoiceOf(id).status), uint8(KiniPool.Status.Repaid));
+        assertEq(pool.buyerOf(buyer).onTimeVolume, FACE);
+    }
+
+    function test_setAutopay_onApprovedInvoice_paysSupplier() public {
+        uint256 id = _createApproved(buyer, FACE, TENOR);
+        uint64 due = pool.invoiceOf(id).dueDate;
+        pool.setAutopay(id, _repayAuth(buyerKey, buyer, id, FACE, 0, due + 1));
+        uint256 before = token.balanceOf(supplier);
+        vm.warp(due);
+        pool.repayWithAuthorization(id, buyer, FACE, pool.autopayOf(id));
+        assertEq(token.balanceOf(supplier) - before, FACE);
+    }
+
+    function test_setAutopay_rejectsWrongSigner() public {
+        uint256 id = _standardFinanced();
+        uint64 due = pool.invoiceOf(id).dueDate;
+        // signed by the supplier for the buyer's address
+        KiniPool.Authorization memory a = _repayAuth(supplierKey, buyer, id, FACE, 0, due + 1);
+        vm.expectRevert(KiniPool.BadSignature.selector);
+        pool.setAutopay(id, a);
+    }
+
+    function test_setAutopay_rejectsWrongAmountOrNonce() public {
+        uint256 id = _standardFinanced();
+        uint64 due = pool.invoiceOf(id).dueDate;
+        KiniPool.Authorization memory wrongAmount = _repayAuth(buyerKey, buyer, id, FACE - 1, 0, due + 1);
+        KiniPool.Authorization memory otherInvoice = _repayAuth(buyerKey, buyer, id + 1, FACE, 0, due + 1);
+        vm.expectRevert(KiniPool.BadSignature.selector);
+        pool.setAutopay(id, wrongAmount);
+        vm.expectRevert(KiniPool.BadSignature.selector);
+        pool.setAutopay(id, otherInvoice);
+    }
+
+    function test_setAutopay_rejectsBadWindow() public {
+        uint256 id = _standardFinanced();
+        uint64 due = pool.invoiceOf(id).dueDate;
+        KiniPool.Authorization memory pastDue = _repayAuth(buyerKey, buyer, id, FACE, 0, due + 2);
+        KiniPool.Authorization memory expired = _repayAuth(buyerKey, buyer, id, FACE, 0, due - 1);
+        KiniPool.Authorization memory empty = _repayAuth(buyerKey, buyer, id, FACE, due + 1, due + 1);
+        // valid after the due date: autopay is on-time only
+        vm.expectRevert(KiniPool.BadAutopay.selector);
+        pool.setAutopay(id, pastDue);
+        // already expired
+        vm.warp(due);
+        vm.expectRevert(KiniPool.BadAutopay.selector);
+        pool.setAutopay(id, expired);
+        // empty window
+        vm.expectRevert(KiniPool.BadAutopay.selector);
+        pool.setAutopay(id, empty);
+    }
+
+    function test_setAutopay_rejectsClosedInvoice() public {
+        uint256 id = _standardFinanced();
+        uint64 due = pool.invoiceOf(id).dueDate;
+        KiniPool.Authorization memory a = _repayAuth(buyerKey, buyer, id, FACE, 0, due + 1);
+        _repay(buyer, id);
+        vm.expectRevert(KiniPool.BadStatus.selector);
+        pool.setAutopay(id, a);
+    }
+
     // ================================================================== accrual
 
     function test_accrual_linear() public {
