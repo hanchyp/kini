@@ -2,6 +2,21 @@
 
 Catatan status kerja agar sesi/agent berikutnya bisa melanjutkan tanpa konteks percakapan.
 
+## 2026-12-02 — M8 polish (sebagian, sebelum deploy Aevum)
+
+### Selesai
+- **Bersih-bersih starter kit:** halaman `/checkout`, `/activity`, `/receipts/[orderId]`, `POST /api/relay`, `lib/order.ts` dihapus. `short()` pindah ke `lib/format.ts`; `useToken` membaca token dari `KiniPool.token()`; halaman `/setup` mengecek KiniPool (bukan Checkout); variabel `NEXT_PUBLIC_CHECKOUT_*` dihapus dari `.env.example`. Halaman `/docs` tidak diubah (dikerjakan pemilik).
+- **UX:**
+  - Petunjuk "Connect a wallet" + tombol connect di Supplier/Buyer/Pool saat wallet belum terhubung (sebelumnya tombol hanya nonaktif tanpa penjelasan).
+  - Nominal awal form mengikuti jaringan: Aevum 1 / 1 / 2 tUSD8 (faucet hanya 5), lokal 400 / 400 / 500.
+  - Pesan "No Kini pool" di Aevum menunjuk ke `pnpm aevum deploy`.
+- **Underwriter lokal vs Aevum:** di jaringan lokal `/api/quote` selalu memakai anvil #9 dan `DeployKini.s.sol` mendaftarkan #9 secara default di fork/anvil; `UNDERWRITER_PRIVATE_KEY` hanya untuk Aevum. Mencegah fork rusak setelah `pnpm aevum deploy` menulis key UW ke `.env.local`.
+- **README** ditulis ulang untuk Kini (masalah, cara kerja, agent, keamanan, deployment, menjalankan lokal, deploy sendiri, layout, test, lisensi/kredit starter kit). Bagian deployment diisi otomatis: `pnpm aevum status --readme` menulis alamat + tabel tx di antara penanda `<!-- deployment:start/end -->`.
+
+### Belum
+- Uji tampilan di browser (fork & Aevum), termasuk mobile.
+- Isi tabel deployment README setelah M7 (`pnpm aevum deploy && pnpm aevum seed && pnpm aevum status --readme`).
+
 ## 2026-12-02 — M7 deploy Aevum (sedang berjalan)
 
 ### Selesai

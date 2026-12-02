@@ -1,9 +1,9 @@
 "use client";
 
 import { formatUsd, InvoiceStatus } from "@kini/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isAddress, keccak256, parseUnits, stringToBytes, type Address, type Hex } from "viem";
-import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
+import { ConnectHint, NeedsPool, useDemoAmount, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import type { Factor, Grade } from "@kini/core";
 import { devRoles } from "@/lib/devAccounts";
 import { devAccount } from "@/lib/devKeys";
@@ -43,7 +43,9 @@ export default function SupplierPage() {
 
   const demoBuyers = net.local ? devRoles.filter((r) => r.role.startsWith("buyer")) : [];
   const [buyer, setBuyer] = useState<string>(demoBuyers[0] ? devAccount(demoBuyers[0].index).address : "");
-  const [amount, setAmount] = useState("400");
+  const demoAmount = useDemoAmount("400", "1");
+  const [amount, setAmount] = useState(demoAmount);
+  useEffect(() => setAmount(demoAmount), [demoAmount]);
   const [dueIn, setDueIn] = useState("60");
   const [unit, setUnit] = useState<Unit>(net.local ? "d" : "d");
   const [reference, setReference] = useState("INV-2026-001 · Brand identity project");
@@ -116,6 +118,8 @@ export default function SupplierPage() {
           <p className="lede">Send an invoice. Once your buyer approves it, cash it out today instead of waiting for the due date.</p>
         </div>
       </div>
+
+      <ConnectHint role="supplier" />
 
       <section className="stats" aria-label="Your numbers">
         <Stat label="Wallet">

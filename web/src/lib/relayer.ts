@@ -6,7 +6,7 @@ import { devAccount } from "./devKeys";
 import type { Network } from "./env";
 
 /**
- * Shared rails for the relayers (/api/relay for the starter Checkout, /api/kini/relay for Kini).
+ * Shared rails for the Kini relayer (/api/kini/relay) and the keeper.
  *
  * The limits live in this process's memory. That's fine for `next start` on one server. On
  * serverless (Vercel…) every instance has its own copy: move them to a shared store (Redis,

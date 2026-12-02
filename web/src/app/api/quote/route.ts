@@ -29,10 +29,12 @@ const VALID_FOR = 300n;
 const PER_IP_PER_MIN = 12;
 const PER_INVOICE_PER_MIN = 6;
 
+/** Local chains (fork, anvil): anvil account #9, which `pnpm deploy:fork` registers. Aevum: UNDERWRITER_PRIVATE_KEY. */
 function underwriter(net: Network): LocalAccount | undefined {
+  if (net.local) return devAccount(DEV_UNDERWRITER_INDEX);
   const raw = process.env.UNDERWRITER_PRIVATE_KEY?.trim();
   const key = raw?.startsWith("0x") ? raw : raw ? `0x${raw}` : undefined;
-  const account = key && isHex(key) && key.length === 66 ? privateKeyToAccount(key) : net.local ? devAccount(DEV_UNDERWRITER_INDEX) : undefined;
+  const account = key && isHex(key) && key.length === 66 ? privateKeyToAccount(key) : undefined;
   // anvil keys are public: never sign quotes with one on a real network.
   if (account && isAnvilAccount(account.address) && !net.local) return undefined;
   return account;

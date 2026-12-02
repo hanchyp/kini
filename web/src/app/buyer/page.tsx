@@ -1,9 +1,9 @@
 "use client";
 
 import { formatUsd, InvoiceStatus } from "@kini/core";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { parseUnits } from "viem";
-import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
+import { ConnectHint, NeedsPool, useDemoAmount, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import { useKiniActions } from "@/lib/actions";
 import { useBuyer, useChainNow, useInvoices, useKeeper, useKini, usePoolStats, useTokenBalance, type Invoice } from "@/lib/kini";
 
@@ -16,7 +16,9 @@ export default function BuyerPage() {
   const now = useChainNow();
   const actions = useKiniActions();
   const tx = actions.tx;
-  const [amount, setAmount] = useState("400");
+  const demoAmount = useDemoAmount("400", "1");
+  const [amount, setAmount] = useState(demoAmount);
+  useEffect(() => setAmount(demoAmount), [demoAmount]);
   const [done, setDone] = useState<string | null>(null);
   const [withAutopay, setWithAutopay] = useState(true);
   const keeper = useKeeper(address);
@@ -91,6 +93,8 @@ export default function BuyerPage() {
           </p>
         </div>
       </div>
+
+      <ConnectHint role="buyer" />
 
       <section className="stats" aria-label="Your credit">
         <Stat label="Collateral">

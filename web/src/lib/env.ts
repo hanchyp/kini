@@ -8,8 +8,6 @@ export interface Network {
   /** Short name for the network switcher. */
   label: string;
   chain: Chain;
-  /** Your Checkout on this network, if you deployed one (starter kit example). */
-  checkout?: Address;
   /** KiniPool on this network (`pnpm deploy:fork`, DeployKini.s.sol on Aevum). */
   pool?: Address;
   /** Local chains (fork, anvil) offer one-click dev accounts and dev tools. */
@@ -29,7 +27,6 @@ const all: Record<NetworkKey, Network> = {
     key: "aevum",
     label: "Aevum testnet",
     chain: aevumTestnet,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_AEVUM),
     pool: address(process.env.NEXT_PUBLIC_POOL_AEVUM),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM),
     hasExplorer: true,
@@ -39,7 +36,6 @@ const all: Record<NetworkKey, Network> = {
     key: "fork",
     label: "Local fork",
     chain: aevumFork,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_FORK),
     pool: address(process.env.NEXT_PUBLIC_POOL_FORK),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_FORK),
     hasExplorer: false,
@@ -49,7 +45,6 @@ const all: Record<NetworkKey, Network> = {
     key: "local",
     label: "Local anvil",
     chain: localAnvil,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_LOCAL),
     pool: address(process.env.NEXT_PUBLIC_POOL_LOCAL),
     deployBlock: undefined,
     hasExplorer: false,

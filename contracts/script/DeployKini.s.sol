@@ -13,7 +13,7 @@ import {MockUSD8} from "../src/mocks/MockUSD8.sol";
 ///
 ///   Env (all optional):
 ///     DEMO=true          short times so due dates and defaults can be shown live (default true)
-///     UNDERWRITER=0x..   address allowed to sign quotes (default: deployer)
+///     UNDERWRITER=0x..   address allowed to sign quotes (default: anvil #9 on local chains, else deployer)
 ///     ATTESTER=0x..      address allowed to verify buyers (default: deployer)
 ///
 ///   Times (SPEC §8.1): demo = minTenor 60 s, grace 120 s; production = minTenor 1 day, grace 7 days.
@@ -22,13 +22,17 @@ import {MockUSD8} from "../src/mocks/MockUSD8.sol";
 contract DeployKini is Script {
     address constant AEVUM_TUSD8 = 0x456569838f1d43009A91ebA4263147Afd7233483;
     uint256 constant ANVIL_CHAIN = 31337;
+    uint256 constant FORK_CHAIN = 440050;
+    /// anvil account #9: the web app's underwriter on local chains (public key, never used on Aevum).
+    address constant DEV_UNDERWRITER = 0xa0Ee7A142d267C1f36714E4a8F75612F20a79720;
 
     function run() external returns (KiniPool pool, address token) {
         bool demo = vm.envOr("DEMO", true);
 
         vm.startBroadcast();
         (, address deployer,) = vm.readCallers();
-        address underwriter = vm.envOr("UNDERWRITER", deployer);
+        bool localChain = block.chainid == ANVIL_CHAIN || block.chainid == FORK_CHAIN;
+        address underwriter = vm.envOr("UNDERWRITER", localChain ? DEV_UNDERWRITER : deployer);
         address attester = vm.envOr("ATTESTER", deployer);
 
         if (AEVUM_TUSD8.code.length > 0) {

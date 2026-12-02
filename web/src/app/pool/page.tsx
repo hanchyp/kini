@@ -1,9 +1,9 @@
 "use client";
 
 import { formatUsd, InvoiceStatus } from "@kini/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { parseUnits } from "viem";
-import { NeedsPool, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
+import { ConnectHint, NeedsPool, useDemoAmount, Stat, StatusPill, TxNotice, Usd, Who, relative } from "@/components/KiniUi";
 import { useKiniActions } from "@/lib/actions";
 import { txUrl } from "@aevum-kit/aevum";
 import { useChainNow, useInvoices, useKeeper, useKini, useLp, usePoolStats, useTokenBalance } from "@/lib/kini";
@@ -18,7 +18,9 @@ export default function PoolPage() {
   const now = useChainNow();
   const actions = useKiniActions();
   const tx = actions.tx;
-  const [amount, setAmount] = useState("500");
+  const demoAmount = useDemoAmount("500", "2");
+  const [amount, setAmount] = useState(demoAmount);
+  useEffect(() => setAmount(demoAmount), [demoAmount]);
   const [done, setDone] = useState<string | null>(null);
 
   if (!pool) return <main className="shell"><NeedsPool /></main>;
@@ -60,6 +62,8 @@ export default function PoolPage() {
           </p>
         </div>
       </div>
+
+      <ConnectHint role="funder" />
 
       <section className="stats" aria-label="Pool">
         <Stat label="Pool value">

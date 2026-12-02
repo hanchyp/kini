@@ -2,13 +2,15 @@
 
 import { txUrl } from "@aevum-kit/aevum";
 import { formatUsd, InvoiceStatus, statusLabel } from "@kini/core";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import type { ReactNode } from "react";
+import { useAccount } from "wagmi";
 import type { Address, Hash } from "viem";
 import { devName } from "@/lib/devAccounts";
 import { useGasless } from "@/lib/actions";
 import type { Invoice } from "@/lib/kini";
 import { useNetwork } from "@/lib/network";
-import { short } from "@/lib/order";
+import { short } from "@/lib/format";
 
 export function Usd({ value, size }: { value: bigint | undefined; size?: "big" }) {
   return (
@@ -116,10 +118,16 @@ export function NeedsPool() {
   return (
     <div className="notice warn" role="status">
       <strong>No Kini pool on {net.label}</strong>
-      <span>
-        Deploy one (<code>pnpm fork</code> then <code>pnpm deploy:fork</code>) and set <code>NEXT_PUBLIC_POOL_{net.key.toUpperCase()}</code> in{" "}
-        <code>web/.env.local</code>.
-      </span>
+      {net.key === "aevum" ? (
+        <span>
+          Deploy one with <code>pnpm aevum deploy</code>: it writes <code>NEXT_PUBLIC_POOL_AEVUM</code> to <code>web/.env.local</code>.
+        </span>
+      ) : (
+        <span>
+          Deploy one (<code>pnpm fork</code> then <code>pnpm deploy:fork</code>) and set <code>NEXT_PUBLIC_POOL_{net.key.toUpperCase()}</code> in{" "}
+          <code>web/.env.local</code>.
+        </span>
+      )}
     </div>
   );
 }
@@ -134,4 +142,30 @@ export function GaslessToggle() {
       Gasless {on ? "on" : "off"}
     </button>
   );
+}
+
+/** Shown on the role pages while no wallet is connected, so disabled buttons aren't a mystery. */
+export function ConnectHint({ role }: { role: string }) {
+  const { isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
+  if (isConnected) return null;
+  return (
+    <div className="notice info row-between" role="status">
+      <span>Connect a wallet to act as the {role}. You can look around without one.</span>
+      {openConnectModal && (
+        <button type="button" className="btn small" onClick={openConnectModal}>
+          Connect wallet
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Starting amount for the forms. The Aevum faucet gives 5 tUSD8, so real-testnet defaults are small;
+ * local chains are funded freely.
+ */
+export function useDemoAmount(local: string, aevum: string) {
+  const { net } = useNetwork();
+  return net.key === "aevum" ? aevum : local;
 }

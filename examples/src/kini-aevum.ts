@@ -4,7 +4,7 @@
  *   pnpm aevum wallets   create .env.aevum (gitignored) once and show each wallet's balances
  *   pnpm aevum deploy    deploy KiniPool (demo params) and write the pool + server keys to web/.env.local
  *   pnpm aevum seed      run the full scenario (deposit, collateral, invoices, finance, autopay, default)
- *   pnpm aevum status    show the pool and the recorded transactions
+ *   pnpm aevum status    show the pool and the recorded transactions (--readme: write them into README.md)
  *
  * Wallets (fresh keys generated on this machine, testnet only, never printed):
  *   OPS     pool owner + attester; the only wallet you fund (tQDAY + tUSD8). It funds the others.
@@ -34,7 +34,7 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { TUSD8_ADDRESS, aevumFork, aevumTestnet, checkoutTypedData, erc20Abi, txUrl } from "@aevum-kit/aevum";
+import { TUSD8_ADDRESS, addressUrl, aevumFork, aevumTestnet, checkoutTypedData, erc20Abi, txUrl } from "@aevum-kit/aevum";
 import {
   ACTION_COLLATERAL,
   ACTION_DEPOSIT,
@@ -386,9 +386,38 @@ async function cmdStatus() {
     client.readContract({ ...c, functionName: "totalAssets" }),
     client.readContract({ ...c, functionName: "invoiceCount" }),
   ]);
-  console.log(`\nKiniPool ${d.pool}: total assets ${tusd(assets)} tUSD8, ${count} invoices, ${d.transactions.length} recorded transactions.`);
-  console.log("\n| # | Step | Transaction |\n|---|---|---|");
-  d.transactions.forEach((t, i) => console.log(`| ${i + 1} | ${t.step} | [${t.hash.slice(0, 10)}…](${txUrl(t.hash)}) |`));
+  const md = deploymentMarkdown(d);
+  console.log(`\nKiniPool ${d.pool}: total assets ${tusd(assets)} tUSD8, ${count} invoices, ${d.transactions.length} recorded transactions.\n`);
+  console.log(md);
+  if (process.argv.includes("--readme")) {
+    if (FORK) throw new Error("--readme only writes the real Aevum deployment, not a fork run.");
+    const file = resolve(ROOT, "README.md");
+    const text = readFileSync(file, "utf8");
+    const re = /<!-- deployment:start -->[\s\S]*?<!-- deployment:end -->/;
+    if (!re.test(text)) throw new Error("README.md has no <!-- deployment:start/end --> markers.");
+    writeFileSync(file, text.replace(re, `<!-- deployment:start -->\n${md}\n<!-- deployment:end -->`));
+    console.log("\nREADME.md deployment section updated.");
+  }
+}
+
+function deploymentMarkdown(d: Deployment): string {
+  const addr = (a?: string) => (a ? `[\`${a}\`](${addressUrl(a)})` : "—");
+  const lines = [
+    "| | Address |",
+    "|---|---|",
+    `| KiniPool | ${addr(d.pool)} |`,
+    `| tUSD8 | ${addr(d.token)} |`,
+    `| Owner + attester | ${addr(d.owner)} |`,
+    `| Underwriter agent | ${addr(d.underwriter)} |`,
+    `| Relayer + keeper agent | ${addr(d.relayer)} |`,
+    "",
+    `Deployed in block ${d.deployBlock ?? "—"}. ${d.transactions.length} transactions recorded by \`pnpm aevum seed\` (all in [\`docs/aevum-deployment.json\`](docs/aevum-deployment.json)):`,
+    "",
+    "| # | Step | Transaction |",
+    "|---|---|---|",
+    ...d.transactions.map((t, i) => `| ${i + 1} | ${t.step} | [\`${t.hash.slice(0, 10)}…${t.hash.slice(-6)}\`](${txUrl(t.hash)}) |`),
+  ];
+  return lines.join("\n");
 }
 
 const commands: Record<string, () => Promise<void>> = { wallets: cmdWallets, deploy: cmdDeploy, seed: cmdSeed, status: cmdStatus };
