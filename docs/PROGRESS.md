@@ -2,6 +2,20 @@
 
 Catatan status kerja agar sesi/agent berikutnya bisa melanjutkan tanpa konteks percakapan.
 
+## 2026-12-02 — M7 deploy Aevum (sedang berjalan)
+
+### Selesai
+- `examples/src/kini-aevum.ts` + `pnpm aevum <wallets|deploy|seed|status>`:
+  - `wallets` membuat 7 wallet test baru di `.env.aevum` (gitignored; key tidak pernah dicetak): OPS (owner + attester, satu-satunya yang diisi), UW (underwriter), RELAY (relayer + keeper), LP, ACME, STUDIO, SHADY.
+  - `deploy` menjalankan `DeployKini.s.sol` (parameter demo, UNDERWRITER=UW, ATTESTER=OPS), mencatat 3 tx, menulis `NEXT_PUBLIC_NETWORKS=aevum,fork`, alamat pool, deploy block, `UNDERWRITER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` ke `web/.env.local`.
+  - `seed` menjalankan skenario §13 on-chain: semua aksi pengguna gasless (tanda tangan, dikirim RELAY), harga dari `underwrite()` yang sama dengan `/api/quote`, lalu keeper menunggu waktu chain: autopay Acme, poke + markDefault Shady.
+  - Semua tx dicatat di `docs/aevum-deployment.json`; `status` mencetak tabel markdown untuk README.
+- **Dry run di fork (`KINI_FORK=1`, anvil `--block-time 2`): 21 tx sukses** (3 deploy, 4 pendanaan, 1 verifikasi, 13 aksi Kini). NAV pool 3 → 3,016 tUSD8.
+
+### Menunggu
+- Pemilik mengisi OPS `0xa3dd5a92a1758e4962471C4Eb3547C001b378A78` di Aevum dengan ±0,5 tQDAY + 5,7 tUSD8, lalu `pnpm aevum deploy && pnpm aevum seed`.
+- Setelah itu: tabel tx ke README, hosting web (Vercel) + pemicu keeper.
+
 ## 2026-12-02 — M6 keeper & default
 
 ### Selesai

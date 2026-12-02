@@ -22,7 +22,8 @@
     "abi": "node tools/gen-kini-abi.mjs",
     "fork": "anvil --fork-url https://rpc-test.qday.info --hardfork shanghai --chain-id 440050 --port 8555",
     "deploy:fork": "cd contracts && forge script script/DeployKini.s.sol --rpc-url http://127.0.0.1:8555 --broadcast --unlocked --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-    "keeper": "node tools/keeper-loop.mjs"
+    "keeper": "node tools/keeper-loop.mjs",
+    "aevum": "pnpm --filter examples kini-aevum"
   },
   "pnpm": {
     "overrides": {

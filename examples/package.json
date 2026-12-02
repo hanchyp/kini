@@ -8,11 +8,13 @@
     "check-setup": "tsx --env-file-if-exists=.env src/check-setup.ts",
     "pay-gasless": "tsx --env-file-if-exists=.env src/pay-gasless.ts",
     "read-payments": "tsx --env-file-if-exists=.env src/read-payments.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "kini-aevum": "tsx src/kini-aevum.ts"
   },
   "dependencies": {
     "@aevum-kit/aevum": "workspace:*",
-    "viem": "2.57.12"
+    "viem": "2.57.12",
+    "@kini/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
